@@ -36,18 +36,40 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components (API 37)
+      - name: Configure preinstalled Android SDK & install API 37
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37"
-          if sdkmanager --list | grep -q "build-tools;37.0.0"; then
-            sdkmanager "build-tools;37.0.0"
-          else
-            sdkmanager "build-tools;36.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1)"
           fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::Could not find sdkmanager under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using preinstalled sdkmanager: $SDKMANAGER"
+          "$SDKMANAGER" --version || true
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+
+          AVAILABLE_LIST="$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>/dev/null || true)"
+          PLATFORM_PKG="platforms;android-37"
+          if ! grep -q "platforms;android-37" <<< "$AVAILABLE_LIST"; then
+            FOUND_PLAT="$(grep -oE 'platforms;android-37[^[:space:]|]*' <<< "$AVAILABLE_LIST" | head -n1 || true)"
+            [ -n "$FOUND_PLAT" ] && PLATFORM_PKG="$FOUND_PLAT"
+          fi
+          BUILD_TOOLS_PKG="build-tools;36.0.0"
+          if grep -q "build-tools;37.0.0" <<< "$AVAILABLE_LIST"; then
+            BUILD_TOOLS_PKG="build-tools;37.0.0"
+          fi
+          echo "Installing platform-tools, $PLATFORM_PKG, $BUILD_TOOLS_PKG"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "$PLATFORM_PKG" "$BUILD_TOOLS_PKG"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
