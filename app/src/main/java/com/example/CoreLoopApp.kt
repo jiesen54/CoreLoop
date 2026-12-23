@@ -1,66 +1,94 @@
 package com.example
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.os.Build
-import com.example.data.local.CoreLoopDatabase
-import com.example.data.local.SettingsStore
-import com.example.data.repository.CoreLoopRepository
+import android.content.ComponentCallbacks2
+import android.util.Log
+import com.example.data.attachments.AttachmentProcessor
+import com.example.data.cloud.CloudChatClient
+import com.example.data.hf.HuggingFaceClient
+import com.example.data.local.EngineDiagnostics
+import com.example.data.local.PocketDatabase
+import com.example.data.local.PocketSettingsStore
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import com.example.data.workspace.SafWorkspaceManager
-import com.example.engine.tool.ToolExecutor
-import com.example.tools.WebFetchService
-import com.example.tools.WebSearchService
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import com.example.engine.LlamaResidentManager
+import com.example.tools.CoreBuiltInToolsService
+import com.example.tools.TaskPlanCache
+import com.example.tools.TaskPlanToolsService
+import com.example.tools.WebToolsService
+import com.example.tools.WorkspaceToolsService
 
 class AppContainer(app: Application) {
-    val database: CoreLoopDatabase = CoreLoopDatabase.getInstance(app)
-    val settingsStore: SettingsStore = SettingsStore(app)
-    val repository: CoreLoopRepository = CoreLoopRepository(database, settingsStore)
-    val workspaceManager: SafWorkspaceManager = SafWorkspaceManager(app)
-    val webSearchService: WebSearchService = WebSearchService()
-    val webFetchService: WebFetchService = WebFetchService()
-    val toolExecutor: ToolExecutor = ToolExecutor(
-        repository = repository,
-        workspaceManager = workspaceManager,
-        webSearchService = webSearchService,
-        webFetchService = webFetchService
+    val database: PocketDatabase = PocketDatabase.getInstance(app)
+    val settingsStore: PocketSettingsStore = PocketSettingsStore(app)
+    val diagnostics: EngineDiagnostics = EngineDiagnostics(app)
+    val llamaManager: LlamaResidentManager = LlamaResidentManager(app, diagnostics)
+    private val sharedHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+    val hfClient: HuggingFaceClient = HuggingFaceClient(
+        sharedHttpClient.newBuilder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
     )
+    val cloudChatClient: CloudChatClient = CloudChatClient(
+        sharedHttpClient.newBuilder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .build()
+    )
+    val workspaceManager: SafWorkspaceManager = SafWorkspaceManager(
+        context = app,
+        workspaceDao = database.workspaceDao(),
+        settingsStore = settingsStore,
+        diagnostics = diagnostics
+    )
+    val coreToolsService: CoreBuiltInToolsService = CoreBuiltInToolsService()
+    val webToolsService: WebToolsService = WebToolsService(
+        sharedHttpClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    )
+    val workspaceToolsService: WorkspaceToolsService = WorkspaceToolsService(workspaceManager)
+    val taskPlanCache: TaskPlanCache = TaskPlanCache()
+    val taskPlanToolsService: TaskPlanToolsService = TaskPlanToolsService(taskPlanCache)
+    val attachmentProcessor: AttachmentProcessor = AttachmentProcessor(app)
 }
 
 class CoreLoopApp : Application() {
     lateinit var container: AppContainer
         private set
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        createNotificationChannels()
-        appScope.launch {
-            container.repository.seedDefaultsIfNeeded()
-        }
-    }
-
-    private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_LOOP_ID,
-                getString(R.string.notification_channel_loop),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.notification_channel_loop_desc)
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val trace = Log.getStackTraceString(throwable).take(1500)
+                container.diagnostics.recordFatalCrash(
+                    "线程 ${thread.name} 未捕获异常：${throwable::class.java.simpleName}: ${throwable.message}\n$trace"
+                )
             }
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.createNotificationChannel(channel)
+            previous?.uncaughtException(thread, throwable)
         }
     }
 
-    companion object {
-        const val CHANNEL_LOOP_ID = "coreloop_patrol_channel"
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+        ) {
+            runCatching {
+                container.diagnostics.log("RAM_TRIM", "系统内存紧张 (level=$level)")
+            }
+        }
     }
 }

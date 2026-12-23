@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/coreloop_icon_fg_1797781350722"
+        android:drawable="@drawable/coreloop_icon_fg_1797788330159"
         android:gravity="center" />
 </layer-list>

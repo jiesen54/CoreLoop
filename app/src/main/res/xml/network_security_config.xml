@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allow arbitrary http:// sites only when user explicitly enables web crawling. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Strictly enforce HTTPS for all cloud AI APIs and model downloads. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">openai.com</domain>
+        <domain includeSubdomains="true">anthropic.com</domain>
+        <domain includeSubdomains="true">deepseek.com</domain>
+        <domain includeSubdomains="true">aliyuncs.com</domain>
+        <domain includeSubdomains="true">openrouter.ai</domain>
+        <domain includeSubdomains="true">huggingface.co</domain>
+    </domain-config>
+</network-security-config>

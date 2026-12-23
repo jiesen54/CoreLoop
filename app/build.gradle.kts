@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.coreloop.kxrqvn"
-    minSdk = 24
+    minSdk = 28
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
@@ -125,7 +125,9 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.llama.android)
+  implementation(libs.llama.kotlin)
   implementation(libs.logging.interceptor)
+  implementation(libs.mlkit.text.recognition.chinese)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)

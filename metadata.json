@@ -1,6 +1,6 @@
 {
   "name": "CoreLoop",
-  "description": "Offline-first local GGUF & cloud AI client with 3-layer tool calling, keyless web research, and SAF workspace loop automation.",
+  "description": "Offline-first local GGUF & cloud AI client with resident model lifecycle, 3-layer tool calling, keyless web research, and SAF workspace loop automation.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

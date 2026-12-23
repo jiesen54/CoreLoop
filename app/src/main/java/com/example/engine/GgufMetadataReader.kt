@@ -16,17 +16,13 @@ data class GgufInspectionResult(
     val modelName: String = "",
     val quantization: String = "unknown",
     val hasChatTemplate: Boolean = false,
+    val supportsThinking: Boolean = false,
     val isGemma4: Boolean = false,
     val recommendedDialect: String = "AUTO",
     val estimatedRamMb: Int = 0,
     val warningMessage: String? = null
 )
 
-/**
- * Lightweight streaming parser for GGUF v2/v3 headers.
- * Detects architecture (including Gemma 4 E4B), chat template presence,
- * quantization hint, and conservative mobile RAM footprint without loading weights.
- */
 object GgufMetadataReader {
     private const val GGUF_MAGIC = 0x46554747 // "GGUF" little-endian
     private const val MAX_KV_SCAN = 120
@@ -58,6 +54,7 @@ object GgufMetadataReader {
         var architecture = archHintFromName
         var modelName = ""
         var hasChatTemplate = false
+        var chatTemplateContent = ""
         var validHeader = false
 
         if (inputStream != null) {
@@ -85,13 +82,13 @@ object GgufMetadataReader {
 
                                 "tokenizer.chat_template" -> {
                                     hasChatTemplate = true
-                                    skipValue(dis, type)
+                                    if (type == ValueType.STRING) {
+                                        chatTemplateContent = readStringLE(dis).orEmpty()
+                                    } else skipValue(dis, type)
                                 }
 
                                 else -> {
-                                    if (key.startsWith("tokenizer.chat_template")) {
-                                        hasChatTemplate = true
-                                    }
+                                    if (key.startsWith("tokenizer.chat_template")) hasChatTemplate = true
                                     skipValue(dis, type)
                                 }
                             }
@@ -113,16 +110,22 @@ object GgufMetadataReader {
             else -> "STRICT_JSON"
         }
 
-        // Conservative estimate: file weight size * 1.18 overhead + ~900MB KV/runtime budget
         val fileMb = (sizeBytes / (1024.0 * 1024.0)).roundToInt()
-        val estimatedRamMb = if (fileMb > 0) (fileMb * 1.18).roundToInt() + 900 else 0
+        val estimatedRamMb = if (fileMb > 0) (fileMb * 1.15).roundToInt() + 650 else 0
 
         val warning = when {
             !validHeader && inputStream != null -> "未检测到标准 GGUF 魔数头（文件可能损坏或非标准格式）"
-            isGemma4 && estimatedRamMb > 6000 -> "检测到 Gemma 4 大模型（预估 RAM ${estimatedRamMb}MB），建议设备内存 ≥ 12GB 或控制上下文 ≤ 4096"
-            estimatedRamMb > 4500 -> "预估内存占用约 ${estimatedRamMb}MB，手机端建议开启 mmap 并把上下文控制在 2048～4096"
+            isGemma4 && estimatedRamMb > 5500 -> "Gemma 4 预估占用约 ${estimatedRamMb}MB 内存，建议上下文保持在 1024～2048"
+            estimatedRamMb > 4200 -> "预估内存占用约 ${estimatedRamMb}MB，建议关闭后台大应用后再启动"
             else -> null
         }
+
+        val supportsThinking = detectThinkingSupport(
+            modelName = modelName,
+            fileName = fileName,
+            architecture = architecture,
+            chatTemplate = chatTemplateContent
+        )
 
         return GgufInspectionResult(
             isValidGguf = validHeader,
@@ -133,11 +136,42 @@ object GgufMetadataReader {
             modelName = modelName.ifBlank { fileName.removeSuffix(".gguf").removeSuffix(".GGUF") },
             quantization = quantFromName,
             hasChatTemplate = hasChatTemplate,
+            supportsThinking = supportsThinking,
             isGemma4 = isGemma4,
             recommendedDialect = recommendedDialect,
             estimatedRamMb = estimatedRamMb,
             warningMessage = warning
         )
+    }
+
+    fun detectThinkingSupport(
+        modelName: String,
+        fileName: String,
+        architecture: String,
+        chatTemplate: String
+    ): Boolean {
+        val tpl = chatTemplate.lowercase()
+        if (tpl.contains("enable_thinking") ||
+            tpl.contains("<think>") ||
+            tpl.contains("</think>") ||
+            tpl.contains("channel>thought") ||
+            tpl.contains("reasoning_content") ||
+            tpl.contains("thinking")
+        ) {
+            return true
+        }
+        val combined = "$fileName $modelName $architecture".lowercase()
+        return combined.contains("gemma4") ||
+            combined.contains("gemma-4") ||
+            combined.contains("gemma_4") ||
+            combined.contains("qwen3") ||
+            combined.contains("qwen-3") ||
+            combined.contains("deepseek-r1") ||
+            combined.contains("deepseek_r1") ||
+            combined.contains("qwq") ||
+            combined.contains("-r1-") ||
+            combined.contains("thinking") ||
+            combined.contains("reasoner")
     }
 
     fun detectQuantization(fileName: String): String {
@@ -193,9 +227,7 @@ object GgufMetadataReader {
             if (skipped <= 0) {
                 if (dis.read() == -1) break
                 remaining -= 1
-            } else {
-                remaining -= skipped
-            }
+            } else remaining -= skipped
         }
     }
 
@@ -217,9 +249,7 @@ object GgufMetadataReader {
                     ValueType.UINT16, ValueType.INT16 -> skipFully(dis, count * 2)
                     ValueType.UINT32, ValueType.INT32, ValueType.FLOAT32 -> skipFully(dis, count * 4)
                     ValueType.UINT64, ValueType.INT64, ValueType.FLOAT64 -> skipFully(dis, count * 8)
-                    else -> {
-                        for (i in 0 until count) skipValue(dis, elemType)
-                    }
+                    else -> for (i in 0 until count) skipValue(dis, elemType)
                 }
             }
         }

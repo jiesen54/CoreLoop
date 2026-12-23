@@ -13,84 +13,90 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-private val CoreLoopDarkColorScheme = darkColorScheme(
-    primary = TealPrimaryDark,
-    onPrimary = TealOnPrimaryDark,
-    primaryContainer = TealContainerDark,
-    onPrimaryContainer = TealOnContainerDark,
-    secondary = AmberSecondaryDark,
-    onSecondary = AmberOnSecondaryDark,
-    secondaryContainer = AmberContainerDark,
-    onSecondaryContainer = AmberOnContainerDark,
-    tertiary = CloudTertiaryDark,
-    onTertiary = CloudOnTertiaryDark,
-    tertiaryContainer = CloudContainerDark,
-    onTertiaryContainer = CloudOnContainerDark,
-    background = ObsidianBackground,
-    onBackground = ObsidianText,
-    surface = ObsidianSurface,
-    onSurface = ObsidianText,
-    surfaceVariant = ObsidianSurfaceVariant,
-    onSurfaceVariant = ObsidianTextMuted,
-    surfaceContainerLowest = ObsidianBackground,
-    surfaceContainerLow = ObsidianSurface,
-    surfaceContainer = ObsidianSurfaceVariant,
-    surfaceContainerHigh = ObsidianSurfaceHigh,
-    surfaceContainerHighest = ObsidianOutlineVariant,
-    outline = ObsidianOutline,
-    outlineVariant = ObsidianOutlineVariant,
-    error = ErrorDark,
-    onError = OnErrorDark,
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = OnErrorContainerDark,
+private val PocketBlueLightScheme = lightColorScheme(
+    primary = BluePrimary,
+    onPrimary = BlueOnPrimary,
+    primaryContainer = BluePrimaryContainer,
+    onPrimaryContainer = BlueOnPrimaryContainer,
+    secondary = SkySecondary,
+    onSecondary = SkyOnSecondary,
+    secondaryContainer = SkySecondaryContainer,
+    onSecondaryContainer = SkyOnSecondaryContainer,
+    tertiary = IndigoTertiary,
+    onTertiary = IndigoOnTertiary,
+    tertiaryContainer = IndigoTertiaryContainer,
+    onTertiaryContainer = IndigoOnTertiaryContainer,
+    background = WhiteBackground,
+    onBackground = SlateText,
+    surface = WhiteSurface,
+    onSurface = SlateText,
+    surfaceVariant = WhiteSurfaceContainer,
+    onSurfaceVariant = SlateTextMuted,
+    surfaceContainerLowest = WhiteSurface,
+    surfaceContainerLow = WhiteSurfaceLow,
+    surfaceContainer = WhiteSurfaceContainer,
+    surfaceContainerHigh = WhiteSurfaceHigh,
+    surfaceContainerHighest = WhiteOutlineVariant,
+    outline = WhiteOutline,
+    outlineVariant = WhiteOutlineVariant,
+    error = LightError,
+    onError = LightOnError,
+    errorContainer = LightErrorContainer,
+    onErrorContainer = LightOnErrorContainer
 )
 
-private val CoreLoopLightColorScheme = lightColorScheme(
-    primary = TealPrimaryLight,
-    onPrimary = TealOnPrimaryLight,
-    primaryContainer = TealContainerLight,
-    onPrimaryContainer = TealOnContainerLight,
-    secondary = AmberSecondaryLight,
-    onSecondary = AmberOnSecondaryLight,
-    secondaryContainer = AmberContainerLight,
-    onSecondaryContainer = AmberOnContainerLight,
-    tertiary = CloudTertiaryLight,
-    onTertiary = CloudOnTertiaryLight,
-    tertiaryContainer = CloudContainerLight,
-    onTertiaryContainer = CloudOnContainerLight,
-    background = MistBackground,
-    onBackground = MistText,
-    surface = MistSurface,
-    onSurface = MistText,
-    surfaceVariant = MistSurfaceVariant,
-    onSurfaceVariant = MistTextMuted,
-    outline = MistOutline,
-    outlineVariant = MistSurfaceVariant,
-    error = ErrorLight,
-    errorContainer = ErrorContainerLight,
-    onErrorContainer = OnErrorContainerLight,
+private val PocketBlueDarkScheme = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkPrimary,
+    onTertiary = DarkOnPrimary,
+    tertiaryContainer = DarkPrimaryContainer,
+    onTertiaryContainer = DarkOnPrimaryContainer,
+    background = DarkBackground,
+    onBackground = DarkText,
+    surface = DarkSurface,
+    onSurface = DarkText,
+    surfaceVariant = DarkSurfaceContainer,
+    onSurfaceVariant = DarkTextMuted,
+    surfaceContainerLowest = DarkBackground,
+    surfaceContainerLow = DarkSurfaceLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceHigh,
+    surfaceContainerHighest = DarkOutlineVariant,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer
 )
 
 val CoreLoopShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable
 fun CoreLoopTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
-    content: @Composable () -> Unit,
+    content: @Composable () -> Unit
 ) {
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> CoreLoopDarkColorScheme
-        else -> CoreLoopLightColorScheme
+        darkTheme -> PocketBlueDarkScheme
+        else -> PocketBlueLightScheme
     }
 
     MaterialTheme(
